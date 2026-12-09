@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-15-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -134,6 +134,12 @@ jobs:
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
         run: |
+          read_signing_p12() {
+            case "$(openssl version)" in
+              "OpenSSL 3."*) openssl pkcs12 -legacy "$@" ;;
+              *) openssl pkcs12 "$@" ;;
+            esac
+          }
           certificate="$RUNNER_TEMP/developer-id.p12"
           rewrap_error="$RUNNER_TEMP/developer-id-rewrap.err"
           leaf_certificate="$RUNNER_TEMP/developer-id-leaf.pem"
@@ -149,7 +155,7 @@ jobs:
           # Check the PKCS#12 MAC before creating a keychain.  This makes a
           # mismatched export password or a wrong/corrupt P12 explicit without
           # logging either secret.
-          if ! openssl pkcs12 -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -noout > /dev/null 2>&1; then
+          if ! read_signing_p12 -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -noout > /dev/null 2>&1; then
             echo "The decoded P12 cannot be opened with MACOS_CERTIFICATE_PASSWORD. Replace MACOS_CERTIFICATE_BASE64 and MACOS_CERTIFICATE_PASSWORD together from one fresh P12 export." >&2
             exit 1
           fi
@@ -158,8 +164,8 @@ jobs:
           # parser altogether: use OpenSSL only to extract the identity, then
           # import clean PEM certificate and key files into the temporary
           # keychain. Nothing is printed and all material stays in RUNNER_TEMP.
-          if ! openssl pkcs12 -legacy -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -clcerts -nokeys -out "$leaf_certificate" 2>"$rewrap_error" \
-            || ! openssl pkcs12 -legacy -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -nocerts -noenc -out "$private_key" 2>>"$rewrap_error"; then
+          if ! read_signing_p12 -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -clcerts -nokeys -out "$leaf_certificate" 2>"$rewrap_error" \
+            || ! read_signing_p12 -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -nocerts -nodes -out "$private_key" 2>>"$rewrap_error"; then
             echo "Could not extract the certificate material from the decoded P12." >&2
             openssl version >&2
             sed -n '1,20p' "$rewrap_error" >&2
