@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Import the existing Developer ID identity into a temporary CI keychain.
 set -euo pipefail
+# OpenSSL 1.1 has no -legacy or -noenc flags. OpenSSL 3 uses its legacy
+# provider for older P12 exports; -nodes works with both supported versions.
+pkcs12_compat=()
+case "$(openssl version)" in
+  "OpenSSL 3."*) pkcs12_compat=(-legacy) ;;
+esac
 certificate="$RUNNER_TEMP/developer-id.p12"
 rewrap_error="$RUNNER_TEMP/developer-id-rewrap.err"
 leaf_certificate="$RUNNER_TEMP/developer-id-leaf.pem"
@@ -25,8 +31,8 @@ fi
 # parser altogether: use OpenSSL only to extract the identity, then
 # import clean PEM certificate and key files into the temporary
 # keychain. Nothing is printed and all material stays in RUNNER_TEMP.
-if ! openssl pkcs12 -legacy -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -clcerts -nokeys -out "$leaf_certificate" 2>"$rewrap_error" \
-  || ! openssl pkcs12 -legacy -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -nocerts -noenc -out "$private_key" 2>>"$rewrap_error"; then
+if ! openssl pkcs12 "${pkcs12_compat[@]}" -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -clcerts -nokeys -out "$leaf_certificate" 2>"$rewrap_error" \
+  || ! openssl pkcs12 "${pkcs12_compat[@]}" -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -nocerts -nodes -out "$private_key" 2>>"$rewrap_error"; then
   echo "Could not extract the certificate material from the decoded P12." >&2
   openssl version >&2
   sed -n '1,20p' "$rewrap_error" >&2
