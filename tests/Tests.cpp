@@ -799,6 +799,46 @@ void testStateRoundTrip()
     check(true, "version-0 state applies without crashing");
 }
 
+void testEditorRestoreOrder()
+{
+    std::cout << "per-instance editor restore order" << std::endl;
+    struct HostListener : juce::AudioProcessorListener
+    {
+        int sizeChanges = 0;
+        void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails& details) override
+        {
+            if (details.nonParameterStateChanged) ++sizeChanges;
+        }
+    } host;
+    GaldrAudioProcessor a, b;
+    std::unique_ptr<juce::AudioProcessorEditor> editorA(a.createEditorIfNeeded());
+    std::unique_ptr<juce::AudioProcessorEditor> editorB(b.createEditorIfNeeded());
+    a.addListener(&host);
+    editorA->setSize(1098, 909);
+    check(host.sizeChanges > 0, "resize notifies a host that caches plugin state");
+    a.removeListener(&host);
+    editorB->setSize(1464, 1212);
+    juce::MemoryBlock stateA, stateB;
+    a.getStateInformation(stateA);
+    b.getStateInformation(stateB);
+    editorA->setSize(813, 673);
+    editorB->setSize(813, 673);
+    // Bitwig can create editors before restoring each instance's host state.
+    b.setStateInformation(stateB.getData(), (int) stateB.getSize());
+    a.setStateInformation(stateA.getData(), (int) stateA.getSize());
+    check(editorA->getWidth() == 1098 && editorA->getHeight() == 909,
+          "state restore resizes an already-open first editor");
+    check(editorB->getWidth() == 1464 && editorB->getHeight() == 1212,
+          "second editor restores its independent size");
+    editorA.reset();
+    editorB.reset();
+    editorA.reset(a.createEditorIfNeeded());
+    editorB.reset(b.createEditorIfNeeded());
+    check(editorA->getWidth() == 1098 && editorB->getWidth() == 1464,
+          "both sizes survive closing and reopening editors");
+}
+
 void testMidiLearn()
 {
     std::cout << "midi learn and cc map persistence" << std::endl;
@@ -1209,6 +1249,7 @@ int main()
     testLongSampleWaveform();
     testSampleLoading();
     testStateRoundTrip();
+    testEditorRestoreOrder();
     testMidiLearn();
     testTuningParser();
     testNoteLifecycle();

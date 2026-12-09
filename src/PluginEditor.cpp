@@ -785,7 +785,7 @@ void GaldrAudioProcessorEditor::layoutSection(Section& s, float scale)
 
 void GaldrAudioProcessorEditor::resized()
 {
-    processorRef.setLastEditorSize(getWidth(), getHeight());
+    processorRef.setLastEditorSize(getWidth(), getHeight(), true);
     const float scale = (float) getWidth() / (float) baseW;
     lnf.uiScale = scale;
     auto sc = [scale](int v) { return juce::roundToInt((float) v * scale); };

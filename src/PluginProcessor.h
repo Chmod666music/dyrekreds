@@ -14,7 +14,8 @@
 #include "Visualizers.h"
 
 class GaldrAudioProcessor : public juce::AudioProcessor,
-                            private juce::AudioProcessorValueTreeState::Listener
+                            private juce::AudioProcessorValueTreeState::Listener,
+                            private juce::AsyncUpdater
 {
 public:
     GaldrAudioProcessor();
@@ -43,7 +44,7 @@ public:
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
 
-    void setLastEditorSize(int width, int height) noexcept;
+    void setLastEditorSize(int width, int height, bool notifyHost = false) noexcept;
     juce::Point<int> getLastEditorSize() const noexcept;
 
     bool loadTuning(const juce::File& sclFile);
@@ -123,6 +124,8 @@ private:
     std::shared_ptr<const dyrekreds::SampleData> sampleData;
     std::atomic<float> granularPlayhead { 0.0f };
     std::atomic<bool> granularVoiceActive { false };
+    void handleAsyncUpdate() override;
+    bool restoringEditorSize = false;
     std::atomic<int> editorWidth { 813 };
     std::atomic<int> editorHeight { 673 };
 

@@ -43,3 +43,15 @@ These checks do not replace the exact real-host cases below.
 
 Keep the current sound engine, plugin IDs and parameter IDs stable. Update
 release version and public download links only after candidate validation.
+
+## Windows Bitwig feedback — 9 December 2026
+
+Jon tested both CLAP and VST3 in the current Bitwig on Sandra's Windows PC
+(exact Bitwig/Windows version not recorded). Both plugins load and restore the
+sample after saving, closing and reopening the project. Window sizes do not
+reliably restore: Dyrekreds loses one of two instances' sizes; DrumCloud also
+loses size when only reopening its editor within the same session.
+
+The follow-up candidate fixes size persistence/restore and needs the same
+Windows Bitwig test repeated with two differently sized instances, for each
+format, both within one session and after a full host restart.
