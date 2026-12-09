@@ -22,7 +22,7 @@ test -s "$certificate" || { echo "MACOS_CERTIFICATE_BASE64 decoded to an empty f
 # Check the PKCS#12 MAC before creating a keychain.  This makes a
 # mismatched export password or a wrong/corrupt P12 explicit without
 # logging either secret.
-if ! openssl pkcs12 -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -noout > /dev/null 2>&1; then
+if ! openssl pkcs12 "${pkcs12_compat[@]}" -in "$certificate" -passin env:MACOS_CERTIFICATE_PASSWORD -noout > /dev/null 2>&1; then
   echo "The decoded P12 cannot be opened with MACOS_CERTIFICATE_PASSWORD. Replace MACOS_CERTIFICATE_BASE64 and MACOS_CERTIFICATE_PASSWORD together from one fresh P12 export." >&2
   exit 1
 fi
