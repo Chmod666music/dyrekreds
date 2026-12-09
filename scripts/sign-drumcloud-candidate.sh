@@ -8,9 +8,9 @@ set -euo pipefail
 : "${APPLE_TEAM_ID:?Missing Apple team ID}"
 
 source_sha="$(git rev-parse HEAD)"
-expected_sha=446209635c825b823f1f54b62b026a22f47d12a1
+expected_sha=92c3c424a434172e099def64c5c007b8a346e5fb
 [[ "$source_sha" == "$expected_sha" ]] || { echo "Unexpected DrumCloud source revision" >&2; exit 1; }
-package="Fuimadane-DrumCloud-dev-${source_sha:0:7}-macOS-universal-signed"
+package="Fuimadane-DrumCloud-v1.9.0-macOS-universal"
 stage="$RUNNER_TEMP/$package"
 mkdir -p "$stage/CLAP" "$stage/VST3" "$stage/AU" dist
 cp -RL bin/d_drumcloud.clap "$stage/CLAP/"
@@ -19,7 +19,7 @@ cp -RL bin/d_drumcloud.component "$stage/AU/"
 cp LICENSE.txt "$stage/"
 printf '%s\n' "$source_sha" > "$stage/SOURCE_COMMIT.txt"
 cat > "$stage/INSTALL.txt" <<'INSTALL'
-DrumCloud final stability candidate — not an official stable release.
+DrumCloud v1.9.0 — stable release.
 
 Copy each complete plugin bundle to the corresponding user folder:
 CLAP/d_drumcloud.clap       ~/Library/Audio/Plug-Ins/CLAP/
@@ -49,7 +49,7 @@ done
 # A signed DMG can use the existing Application identity. A signed .pkg would
 # need a separate Developer ID Installer identity, which is not assumed here.
 dmg="dist/$package.dmg"
-hdiutil create -volname 'DrumCloud test candidate' -srcfolder "$stage" -format UDZO -ov "$dmg"
+hdiutil create -volname 'DrumCloud v1.9.0' -srcfolder "$stage" -format UDZO -ov "$dmg"
 codesign --force --timestamp --sign "$MACOS_SIGNING_IDENTITY" "$dmg"
 codesign --verify --strict --verbose=2 "$dmg"
 xcrun notarytool submit "$dmg" --wait --output-format json \

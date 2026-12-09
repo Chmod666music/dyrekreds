@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Chmod666music/Fuimadane-DrumCloud
-          ref: 446209635c825b823f1f54b62b026a22f47d12a1
+          ref: 92c3c424a434172e099def64c5c007b8a346e5fb
           persist-credentials: false
 
       - name: Checkout signing scripts
@@ -82,7 +82,7 @@ jobs:
       - name: Upload verified candidate
         uses: actions/upload-artifact@v4
         with:
-          name: DrumCloud-macOS-signed-candidate
+          name: DrumCloud-macOS-v1.9.0-signed
           if-no-files-found: error
           path: |
             dist/*.dmg
