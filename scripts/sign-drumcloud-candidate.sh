@@ -8,7 +8,7 @@ set -euo pipefail
 : "${APPLE_TEAM_ID:?Missing Apple team ID}"
 
 source_sha="$(git rev-parse HEAD)"
-expected_sha=ce1a1d46263ffb523a0d9d867293bf02e9c1907c
+expected_sha=446209635c825b823f1f54b62b026a22f47d12a1
 [[ "$source_sha" == "$expected_sha" ]] || { echo "Unexpected DrumCloud source revision" >&2; exit 1; }
 package="Fuimadane-DrumCloud-dev-${source_sha:0:7}-macOS-universal-signed"
 stage="$RUNNER_TEMP/$package"

@@ -18,7 +18,7 @@ concurrency:
 jobs:
   sign:
     name: Build, sign and notarize pinned DrumCloud candidate
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - name: Check existing signing configuration
@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Chmod666music/Fuimadane-DrumCloud
-          ref: ce1a1d46263ffb523a0d9d867293bf02e9c1907c
+          ref: 446209635c825b823f1f54b62b026a22f47d12a1
           persist-credentials: false
 
       - name: Checkout signing scripts
