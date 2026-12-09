@@ -812,8 +812,19 @@ void testEditorRestoreOrder()
         }
     } host;
     GaldrAudioProcessor a, b;
-    std::unique_ptr<juce::AudioProcessorEditor> editorA(a.createEditorIfNeeded());
-    std::unique_ptr<juce::AudioProcessorEditor> editorB(b.createEditorIfNeeded());
+    // Model the wrapper's full editor lifecycle: JUCE requires the host to
+    // unregister an active editor before deleting it.
+    const auto deleteEditor = [](juce::AudioProcessorEditor* editor)
+    {
+        if (editor != nullptr)
+        {
+            editor->getAudioProcessor()->editorBeingDeleted(editor);
+            delete editor;
+        }
+    };
+    std::unique_ptr<juce::AudioProcessorEditor, decltype(deleteEditor)>
+        editorA(a.createEditorAndMakeActive(), deleteEditor),
+        editorB(b.createEditorAndMakeActive(), deleteEditor);
     a.addListener(&host);
     editorA->setSize(1098, 909);
     check(host.sizeChanges > 0, "resize notifies a host that caches plugin state");
@@ -833,8 +844,8 @@ void testEditorRestoreOrder()
           "second editor restores its independent size");
     editorA.reset();
     editorB.reset();
-    editorA.reset(a.createEditorIfNeeded());
-    editorB.reset(b.createEditorIfNeeded());
+    editorA.reset(a.createEditorAndMakeActive());
+    editorB.reset(b.createEditorAndMakeActive());
     check(editorA->getWidth() == 1098 && editorB->getWidth() == 1464,
           "both sizes survive closing and reopening editors");
 }
