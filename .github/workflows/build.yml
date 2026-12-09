@@ -50,16 +50,18 @@ jobs:
           vst3="$stage/VST3/Dyrekreds.vst3"
           au="$stage/AU/Dyrekreds.component"
           app="$stage/Standalone/Dyrekreds.app"
+          clap="$stage/CLAP/Dyrekreds.clap"
           test -f "$vst3/Contents/Resources/moduleinfo.json"
           # The VST3 specification defines moduleinfo.json as JSON5.  Use its
           # reference parser so valid trailing commas are accepted while the
           # required VST3 manifest schema is still checked.
           ./build/DyrekredsVST3ManifestValidator "$vst3/Contents/Resources/moduleinfo.json"
-          for binary in "$vst3/Contents/MacOS/Dyrekreds" "$au/Contents/MacOS/Dyrekreds" "$app/Contents/MacOS/Dyrekreds"; do
+          for binary in "$vst3/Contents/MacOS/Dyrekreds" "$au/Contents/MacOS/Dyrekreds" "$app/Contents/MacOS/Dyrekreds" "$clap/Contents/MacOS/Dyrekreds"; do
             test -x "$binary"
             architectures="$(lipo -archs "$binary")"
             echo "$architectures" | grep -qw arm64
             echo "$architectures" | grep -qw x86_64
+            python3 tools/validate_macos_deployment.py "$binary"
           done
 
       - name: Run unit tests

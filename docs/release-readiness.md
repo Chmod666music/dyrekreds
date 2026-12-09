@@ -11,6 +11,11 @@ a raw pointer. A delayed result after the host destroys the editor could access
 a deleted window. Both paths now use JUCE Component::SafePointer and popup
 options watch editor deletion. Live-window behavior and DSP are unchanged.
 
+The CMake default had also regressed to macOS 11 for both slices even though
+README advertises Intel Catalina support. Restore the Intel 10.15 deployment
+target (Clang raises arm64 to its platform minimum) and check the actual Mach-O
+minimums in CI so a future universal build cannot silently drop Catalina.
+
 ## Existing evidence
 
 The baseline Build workflow passed on Linux, Windows and macOS. Its checks

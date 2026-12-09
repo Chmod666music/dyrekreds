@@ -12,9 +12,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(APPLE)
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING
         "Architectures to build for macOS")
-    # Apple-Silicon plug-ins require macOS 11 or newer; using that deployment
-    # target also keeps the universal binary's two slices compatible.
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING
+    # Preserve Catalina support for Intel. Clang raises the arm64 slice's
+    # minimum to macOS 11 automatically; setting 11 here also raises Intel's
+    # minimum and silently excludes Catalina from the universal package.
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING
         "Minimum macOS version for the universal build")
 endif()
 
