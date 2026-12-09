@@ -1,0 +1,97 @@
+name: Sign DrumCloud candidate
+
+on:
+  push:
+    branches: [codex/drumcloud-macos-signing]
+    paths:
+      - .github/workflows/sign-drumcloud-candidate.yml
+      - scripts/import-drumcloud-signing-identity.sh
+      - scripts/sign-drumcloud-candidate.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drumcloud-macos-signing
+  cancel-in-progress: true
+
+jobs:
+  sign:
+    name: Build, sign and notarize pinned DrumCloud candidate
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Check existing signing configuration
+        shell: bash
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in MACOS_CERTIFICATE_BASE64 MACOS_CERTIFICATE_PASSWORD MACOS_SIGNING_IDENTITY APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            test -n "${!name}" || { echo "Missing required signing setting: $name" >&2; exit 1; }
+          done
+
+      - name: Checkout reviewed DrumCloud source
+        uses: actions/checkout@v4
+        with:
+          repository: Chmod666music/Fuimadane-DrumCloud
+          ref: 92c3c424a434172e099def64c5c007b8a346e5fb
+          persist-credentials: false
+
+      - name: Checkout signing scripts
+        uses: actions/checkout@v4
+        with:
+          path: signing-tools
+          persist-credentials: false
+
+      - name: Initialize required DPF sources
+        shell: bash
+        run: |
+          git submodule update --init DPF
+          git -C DPF submodule update --init dgl/src/pugl-upstream
+
+      - name: Build universal CLAP, VST3 and AU
+        shell: bash
+        env:
+          CFLAGS: -arch x86_64 -arch arm64 -mmacosx-version-min=10.15
+          CXXFLAGS: -arch x86_64 -arch arm64 -mmacosx-version-min=10.15
+          LDFLAGS: -arch x86_64 -arch arm64 -mmacosx-version-min=10.15
+        run: make DEBUG=false NOOPT=true DRUMCLOUD_BUILD_AU=true -j "$(sysctl -n hw.logicalcpu)"
+
+      - name: Import existing Developer ID identity
+        shell: bash
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: bash signing-tools/scripts/import-drumcloud-signing-identity.sh
+
+      - name: Sign, notarize and verify disk image
+        shell: bash
+        env:
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash signing-tools/scripts/sign-drumcloud-candidate.sh
+
+      - name: Upload verified candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: DrumCloud-macOS-v1.9.0-signed
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/SHA256SUMS.txt
+            dist/notarization.json
+
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: |
+          security delete-keychain "$RUNNER_TEMP/drumcloud-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/developer-id-leaf.pem" "$RUNNER_TEMP/developer-id-key.pem" "$RUNNER_TEMP/developer-id-leaf-clean.pem" "$RUNNER_TEMP/developer-id-key-clean.pem" "$RUNNER_TEMP/developer-id-rewrap.err"
