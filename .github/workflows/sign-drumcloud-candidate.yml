@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: drumcloud-macos-signing
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   sign:
