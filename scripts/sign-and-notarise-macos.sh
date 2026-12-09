@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sign, notarise and staple the three distributable macOS bundles.
+# Sign, notarise and staple the four distributable macOS bundles.
 # This is deliberately used only by tagged GitHub releases; credentials are
 # supplied as Actions secrets and are never written to the repository.
 set -euo pipefail
@@ -11,6 +11,7 @@ stage="${1:?usage: sign-and-notarise-macos.sh <Release artefacts directory>}"
 : "${APPLE_TEAM_ID:?Missing Apple Developer Team ID}"
 
 bundles=(
+    "$stage/CLAP/Dyrekreds.clap"
     "$stage/VST3/Dyrekreds.vst3"
     "$stage/AU/Dyrekreds.component"
     "$stage/Standalone/Dyrekreds.app"

@@ -15,7 +15,7 @@ if(CMAKE_HOST_APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
         "Minimum macOS version for the universal build")
 endif()
 
-project(Dyrekreds VERSION 0.9.0)
+project(Dyrekreds VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

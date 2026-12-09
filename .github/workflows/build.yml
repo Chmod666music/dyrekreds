@@ -5,6 +5,12 @@ on:
     branches: ["**"]
     tags: ["v*"]
   pull_request:
+  workflow_call:
+    inputs:
+      release_version:
+        type: string
+        required: false
+        default: ''
 
 jobs:
   build:
@@ -108,7 +114,7 @@ jobs:
       # branch builds remain unsigned, which keeps contributors from needing
       # access to the release credentials.
       - name: Require macOS release credentials
-        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v')
+        if: runner.os == 'macOS' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_version != '')
         env:
           MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -122,7 +128,7 @@ jobs:
           done
 
       - name: Install macOS signing certificate
-        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v')
+        if: runner.os == 'macOS' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_version != '')
         env:
           MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -181,7 +187,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "" "$keychain"
 
       - name: Sign and notarise macOS release bundles
-        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v')
+        if: runner.os == 'macOS' && (startsWith(github.ref, 'refs/tags/v') || inputs.release_version != '')
         env:
           MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -221,6 +227,8 @@ jobs:
           fi
 
       - name: Package
+        env:
+          STABLE_RELEASE_VERSION: ${{ inputs.release_version }}
         shell: bash
         run: |
           mkdir dist
@@ -228,7 +236,9 @@ jobs:
           # Releases use the exact tag (for example v0.9.0-beta.15).
           # Branch artifacts use the commit ID, so branch names with slashes
           # never turn into unintended package paths.
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+          if [ -n "$STABLE_RELEASE_VERSION" ]; then
+            version="$STABLE_RELEASE_VERSION"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
             version="$GITHUB_REF_NAME"
           else
             version="dev-${GITHUB_SHA:0:7}"
@@ -264,7 +274,7 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: (startsWith(github.ref, 'refs/tags/v') || inputs.release_version != '')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -277,7 +287,9 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           draft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(inputs.release_version || github.ref_name, '-') }}
+          tag_name: ${{ inputs.release_version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           files: |
-            dist/Dyrekreds-${{ github.ref_name }}-*
+            dist/Dyrekreds-${{ inputs.release_version || github.ref_name }}-*

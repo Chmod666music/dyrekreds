@@ -1,0 +1,13 @@
+name: Publish stable Dyrekreds
+on:
+  push:
+    branches: [dyrekreds]
+    paths: [RELEASE_VERSION]
+permissions:
+  contents: write
+jobs:
+  release:
+    uses: ./.github/workflows/build.yml
+    with:
+      release_version: v1.0.0
+    secrets: inherit
