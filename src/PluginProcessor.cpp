@@ -49,6 +49,7 @@ GaldrAudioProcessor::GaldrAudioProcessor()
 
 GaldrAudioProcessor::~GaldrAudioProcessor()
 {
+    cancelPendingUpdate();
     for (auto* p : getParameters())
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*>(p))
             apvts.removeParameterListener(rp->paramID, this);
@@ -1136,10 +1137,25 @@ void GaldrAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
         applyStateTree(tree);
 }
 
-void GaldrAudioProcessor::setLastEditorSize(int width, int height) noexcept
+void GaldrAudioProcessor::setLastEditorSize(int width, int height, bool notifyHost) noexcept
 {
+    const bool changed = editorWidth.load(std::memory_order_relaxed) != width
+                      || editorHeight.load(std::memory_order_relaxed) != height;
     editorWidth.store(width, std::memory_order_relaxed);
     editorHeight.store(height, std::memory_order_relaxed);
+    if (changed && notifyHost && !restoringEditorSize)
+        updateHostDisplay(ChangeDetails{}.withNonParameterStateChanged(true));
+}
+
+void GaldrAudioProcessor::handleAsyncUpdate()
+{
+    if (auto* editor = getActiveEditor())
+    {
+        const auto size = getLastEditorSize();
+        restoringEditorSize = true;
+        editor->setSize(size.x, size.y);
+        restoringEditorSize = false;
+    }
 }
 
 juce::Point<int> GaldrAudioProcessor::getLastEditorSize() const noexcept
@@ -1213,8 +1229,18 @@ void GaldrAudioProcessor::applyStateTree(juce::ValueTree tree)
 
     migrateState(tree, (int) tree.getProperty("stateVersion", 0));
     if (tree.hasProperty("editorWidth") && tree.hasProperty("editorHeight"))
-        setLastEditorSize((int) tree.getProperty("editorWidth"),
-                          (int) tree.getProperty("editorHeight"));
+    {
+        const int width = (int) tree.getProperty("editorWidth");
+        const int height = (int) tree.getProperty("editorHeight");
+        if (width > 0 && height > 0)
+        {
+            setLastEditorSize(width, height);
+            if (juce::MessageManager::getInstance()->isThisTheMessageThread())
+                handleAsyncUpdate();
+            else
+                triggerAsyncUpdate();
+        }
+    }
 
     tree.removeProperty("editorWidth", nullptr);
     tree.removeProperty("editorHeight", nullptr);

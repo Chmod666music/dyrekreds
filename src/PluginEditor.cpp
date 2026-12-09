@@ -378,27 +378,33 @@ GaldrAudioProcessorEditor::GaldrAudioProcessorEditor(GaldrAudioProcessor& p)
         menu.addSeparator();
         menu.addItem(1, "Load Scala scale (.scl)...");
         menu.addItem(2, "Return to 12-TET");
-        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(tuningButton),
-            [this](int result)
+        const juce::Component::SafePointer<GaldrAudioProcessorEditor> safeThis(this);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(tuningButton)
+                              .withDeletionCheck(*this),
+            [safeThis](int result)
             {
+                if (safeThis == nullptr)
+                    return;
                 if (result == 1)
                 {
-                    chooser = std::make_unique<juce::FileChooser>(
+                    safeThis->chooser = std::make_unique<juce::FileChooser>(
                         "Load Scala tuning",
                         juce::File::getSpecialLocation(juce::File::userDocumentsDirectory), "*.scl");
-                    chooser->launchAsync(juce::FileBrowserComponent::openMode
+                    safeThis->chooser->launchAsync(juce::FileBrowserComponent::openMode
                                              | juce::FileBrowserComponent::canSelectFiles,
-                                         [this](const juce::FileChooser& fc)
+                                         [safeThis](const juce::FileChooser& fc)
                                          {
+                                             if (safeThis == nullptr)
+                                                 return;
                                              auto file = fc.getResult();
-                                             if (file.existsAsFile() && processorRef.loadTuning(file))
-                                                 tuningButton.setButtonText(processorRef.getTuningName());
+                                             if (file.existsAsFile() && safeThis->processorRef.loadTuning(file))
+                                                 safeThis->tuningButton.setButtonText(safeThis->processorRef.getTuningName());
                                          });
                 }
                 else if (result == 2)
                 {
-                    processorRef.resetTuning();
-                    tuningButton.setButtonText(processorRef.getTuningName());
+                    safeThis->processorRef.resetTuning();
+                    safeThis->tuningButton.setButtonText(safeThis->processorRef.getTuningName());
                 }
             });
     };
@@ -424,29 +430,34 @@ GaldrAudioProcessorEditor::GaldrAudioProcessorEditor(GaldrAudioProcessor& p)
         menu.addItem(1, "Load WAV, AIFF or MP3...");
         menu.addItem(2, "Clear sample", hasSample);
 
+        const juce::Component::SafePointer<GaldrAudioProcessorEditor> safeThis(this);
         menu.showMenuAsync(
-            juce::PopupMenu::Options().withTargetComponent(sampleButton),
-            [this](int menuResult)
+            juce::PopupMenu::Options().withTargetComponent(sampleButton)
+                .withDeletionCheck(*this),
+            [safeThis](int menuResult)
             {
+                if (safeThis == nullptr)
+                    return;
                 if (menuResult == 1)
                 {
-                    sampleChooser = std::make_unique<juce::FileChooser>(
+                    safeThis->sampleChooser = std::make_unique<juce::FileChooser>(
                         "Load sample",
                         lastSampleFolder(),
                         "*.wav;*.aif;*.aiff;*.mp3");
 
-                    sampleChooser->launchAsync(
+                    safeThis->sampleChooser->launchAsync(
                         juce::FileBrowserComponent::openMode
                             | juce::FileBrowserComponent::canSelectFiles,
-                        [this](const juce::FileChooser& fc)
+                        [safeThis](const juce::FileChooser& fc)
                         {
-                            loadSampleFile(fc.getResult());
+                            if (safeThis != nullptr)
+                                safeThis->loadSampleFile(fc.getResult());
                         });
                 }
                 else if (menuResult == 2)
                 {
-                    processorRef.clearSample();
-                    updateSampleButton();
+                    safeThis->processorRef.clearSample();
+                    safeThis->updateSampleButton();
                 }
             });
     };
@@ -774,7 +785,7 @@ void GaldrAudioProcessorEditor::layoutSection(Section& s, float scale)
 
 void GaldrAudioProcessorEditor::resized()
 {
-    processorRef.setLastEditorSize(getWidth(), getHeight());
+    processorRef.setLastEditorSize(getWidth(), getHeight(), true);
     const float scale = (float) getWidth() / (float) baseW;
     lnf.uiScale = scale;
     auto sc = [scale](int v) { return juce::roundToInt((float) v * scale); };

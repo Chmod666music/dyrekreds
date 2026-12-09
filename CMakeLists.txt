@@ -1,22 +1,24 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Dyrekreds VERSION 0.9.0)
-
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
 # Release builds must work in both current Apple-Silicon hosts and older Intel
 # hosts.  Keep this in the project, rather than only in CI, so a local macOS
 # release build cannot accidentally ship a single-architecture plug-in.
 # A caller may still deliberately override either cache variable.
-if(APPLE)
+# Initialise these before project() configures the Apple compiler/toolchain.
+if(CMAKE_HOST_APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING
         "Architectures to build for macOS")
-    # Apple-Silicon plug-ins require macOS 11 or newer; using that deployment
-    # target also keeps the universal binary's two slices compatible.
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING
+    # Preserve Catalina support for Intel. Clang raises the arm64 slice's
+    # minimum to macOS 11 automatically; setting 11 here also raises Intel's
+    # minimum and silently excludes Catalina from the universal package.
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING
         "Minimum macOS version for the universal build")
 endif()
+
+project(Dyrekreds VERSION 0.9.0)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_subdirectory(JUCE)
 
